@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo;
 import android.net.http.SslError;
 import android.graphics.Color;
 import android.graphics.Bitmap;
+import android.graphics.PorterDuff;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -15,6 +16,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.webkit.CookieManager;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.SslErrorHandler;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -25,6 +27,7 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -39,6 +42,7 @@ import java.util.Set;
 
 public class MainActivity extends Activity {
     private static final String HOME_URL = "https://www.movy.sx/";
+    private static final long DIRECTION_REPEAT_INTERVAL_MS = 90;
     private static final String TV_USER_AGENT =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 " +
                     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 MovyFireTV/" +
@@ -49,11 +53,15 @@ public class MainActivity extends Activity {
     private WebView webView;
     private LinearLayout statusView;
     private TextView statusMessage;
+    private ProgressBar loadingSpinner;
     private Button retryButton;
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
     private String tvScript = "";
     private boolean mainFrameFailed;
+    private int rendererRecoveryAttempts;
+    private int lastDirectionalKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+    private long lastDirectionalDispatchTime;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -63,7 +71,6 @@ public class MainActivity extends Activity {
         loadBlockedHosts();
         loadTvScript();
         createInterface();
-        configureWebView();
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
             webView.loadUrl(HOME_URL);
         }
@@ -79,40 +86,59 @@ public class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
 
-        webView = new WebView(this);
-        webView.setBackgroundColor(Color.BLACK);
-        webView.setFocusable(true);
-        webView.setFocusableInTouchMode(true);
-        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        root.addView(webView, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
+        createWebView();
 
         statusView = new LinearLayout(this);
         statusView.setOrientation(LinearLayout.VERTICAL);
         statusView.setGravity(Gravity.CENTER);
-        statusView.setPadding(64, 64, 64, 64);
-        statusView.setBackgroundColor(Color.BLACK);
+        statusView.setPadding(dp(48), dp(40), dp(48), dp(40));
+        statusView.setBackgroundResource(R.drawable.status_background);
+
+        TextView brandMark = new TextView(this);
+        brandMark.setText(R.string.brand_mark);
+        brandMark.setTextColor(Color.rgb(229, 9, 20));
+        brandMark.setTextSize(72);
+        brandMark.setGravity(Gravity.CENTER);
+        brandMark.setIncludeFontPadding(false);
+        LinearLayout.LayoutParams brandParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        brandParams.bottomMargin = dp(24);
+        statusView.addView(brandMark, brandParams);
+
+        loadingSpinner = new ProgressBar(this, null, android.R.attr.progressBarStyleLarge);
+        loadingSpinner.getIndeterminateDrawable().setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+        LinearLayout.LayoutParams spinnerParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+        spinnerParams.bottomMargin = dp(20);
+        statusView.addView(loadingSpinner, spinnerParams);
 
         statusMessage = new TextView(this);
         statusMessage.setText(R.string.loading);
         statusMessage.setTextColor(Color.WHITE);
         statusMessage.setTextSize(24);
         statusMessage.setGravity(Gravity.CENTER);
+        statusMessage.setMaxWidth(dp(680));
+        statusMessage.setLineSpacing(0, 1.15f);
         statusView.addView(statusMessage, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         retryButton = new Button(this);
         retryButton.setText(R.string.retry);
+        retryButton.setTextColor(Color.WHITE);
         retryButton.setTextSize(20);
+        retryButton.setAllCaps(false);
         retryButton.setFocusable(true);
+        retryButton.setMinWidth(dp(190));
+        retryButton.setMinHeight(dp(56));
+        retryButton.setPadding(dp(28), dp(10), dp(28), dp(10));
+        retryButton.setBackgroundResource(R.drawable.retry_button_background);
         retryButton.setVisibility(View.GONE);
         retryButton.setOnClickListener(view -> retryLoading());
         LinearLayout.LayoutParams retryParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        retryParams.topMargin = 32;
+        retryParams.topMargin = dp(28);
         statusView.addView(retryButton, retryParams);
 
         root.addView(statusView, new FrameLayout.LayoutParams(
@@ -120,6 +146,22 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
         setContentView(root);
+    }
+
+    private void createWebView() {
+        webView = new WebView(this);
+        webView.setBackgroundColor(Color.BLACK);
+        webView.setFocusable(true);
+        webView.setFocusableInTouchMode(true);
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        root.addView(webView, 0, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        configureWebView();
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -193,6 +235,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 if (!mainFrameFailed) {
+                    rendererRecoveryAttempts = 0;
                     hideStatus();
                     injectTvExperience();
                 }
@@ -201,6 +244,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageCommitVisible(WebView view, String url) {
                 if (!mainFrameFailed) {
+                    rendererRecoveryAttempts = 0;
                     hideStatus();
                     injectTvExperience();
                 }
@@ -232,6 +276,13 @@ public class MainActivity extends Activity {
                 handler.cancel();
                 mainFrameFailed = true;
                 showLoadError();
+            }
+
+            @Override
+            public boolean onRenderProcessGone(
+                    WebView view, RenderProcessGoneDetail detail) {
+                recoverWebView(view);
+                return true;
             }
         });
 
@@ -270,20 +321,67 @@ public class MainActivity extends Activity {
 
     private void showLoading() {
         statusMessage.setText(R.string.loading);
+        loadingSpinner.setVisibility(View.VISIBLE);
         retryButton.setVisibility(View.GONE);
-        statusView.setVisibility(View.VISIBLE);
+        revealStatus();
     }
 
     private void showLoadError() {
-        statusMessage.setText(R.string.load_error);
+        showError(R.string.load_error);
+    }
+
+    private void showError(int messageResId) {
+        statusMessage.setText(messageResId);
+        loadingSpinner.setVisibility(View.GONE);
         retryButton.setVisibility(View.VISIBLE);
-        statusView.setVisibility(View.VISIBLE);
+        revealStatus();
         retryButton.requestFocus();
     }
 
+    private void revealStatus() {
+        statusView.animate().cancel();
+        if (statusView.getVisibility() != View.VISIBLE) {
+            statusView.setAlpha(0f);
+            statusView.setVisibility(View.VISIBLE);
+        }
+        statusView.animate().alpha(1f).setDuration(160).start();
+    }
+
     private void hideStatus() {
-        statusView.setVisibility(View.GONE);
         webView.requestFocus();
+        if (statusView.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        statusView.animate().cancel();
+        statusView.animate().alpha(0f).setDuration(180).withEndAction(() -> {
+            if (!mainFrameFailed) {
+                statusView.setVisibility(View.GONE);
+            }
+        }).start();
+    }
+
+    private void recoverWebView(WebView crashedView) {
+        String lastUrl = crashedView.getUrl();
+        if (customView != null) {
+            hideCustomView();
+        }
+        root.removeView(crashedView);
+        crashedView.setWebChromeClient(null);
+        crashedView.setWebViewClient(null);
+        crashedView.destroy();
+        createWebView();
+
+        rendererRecoveryAttempts++;
+        if (rendererRecoveryAttempts > 1) {
+            mainFrameFailed = true;
+            showError(R.string.renderer_error);
+            return;
+        }
+
+        mainFrameFailed = false;
+        showLoading();
+        Uri previous = Uri.parse(lastUrl == null ? "" : lastUrl);
+        webView.loadUrl(isAllowedMainFrame(previous) ? lastUrl : HOME_URL);
     }
 
     private void retryLoading() {
@@ -386,6 +484,18 @@ public class MainActivity extends Activity {
                 null);
     }
 
+    private void playMedia() {
+        webView.evaluateJavascript(
+                "window.__movyTvPlay&&window.__movyTvPlay()",
+                null);
+    }
+
+    private void pauseMedia() {
+        webView.evaluateJavascript(
+                "window.__movyTvPause&&window.__movyTvPause()",
+                null);
+    }
+
     private void seekBy(int seconds) {
         webView.evaluateJavascript(
                 "window.__movyTvSeek&&window.__movyTvSeek(" + seconds + ")",
@@ -432,6 +542,7 @@ public class MainActivity extends Activity {
     private boolean isManagedRemoteKey(int keyCode) {
         return keyCode == KeyEvent.KEYCODE_BACK
                 || keyCode == KeyEvent.KEYCODE_ESCAPE
+                || keyCode == KeyEvent.KEYCODE_BUTTON_B
                 || keyCode == KeyEvent.KEYCODE_DPAD_UP
                 || keyCode == KeyEvent.KEYCODE_DPAD_DOWN
                 || keyCode == KeyEvent.KEYCODE_DPAD_LEFT
@@ -443,13 +554,36 @@ public class MainActivity extends Activity {
                 || keyCode == KeyEvent.KEYCODE_BUTTON_A
                 || keyCode == KeyEvent.KEYCODE_MENU
                 || keyCode == KeyEvent.KEYCODE_INFO
+                || keyCode == KeyEvent.KEYCODE_GUIDE
+                || keyCode == KeyEvent.KEYCODE_BUTTON_START
+                || keyCode == KeyEvent.KEYCODE_BUTTON_SELECT
                 || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
                 || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY
                 || keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE
+                || keyCode == KeyEvent.KEYCODE_MEDIA_STOP
                 || keyCode == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
                 || keyCode == KeyEvent.KEYCODE_MEDIA_REWIND
                 || keyCode == KeyEvent.KEYCODE_MEDIA_NEXT
                 || keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS;
+    }
+
+    private boolean isDirectionalKey(int keyCode) {
+        return keyCode == KeyEvent.KEYCODE_DPAD_UP
+                || keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+                || keyCode == KeyEvent.KEYCODE_DPAD_LEFT
+                || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
+    }
+
+    private boolean shouldDispatchDirection(int keyCode, KeyEvent event) {
+        long eventTime = event.getEventTime();
+        if (event.getRepeatCount() == 0
+                || keyCode != lastDirectionalKeyCode
+                || eventTime - lastDirectionalDispatchTime >= DIRECTION_REPEAT_INTERVAL_MS) {
+            lastDirectionalKeyCode = keyCode;
+            lastDirectionalDispatchTime = eventTime;
+            return true;
+        }
+        return false;
     }
 
     @Override
@@ -459,6 +593,9 @@ public class MainActivity extends Activity {
                 return onKeyDown(event.getKeyCode(), event);
             }
             if (event.getAction() == KeyEvent.ACTION_UP) {
+                if (isDirectionalKey(event.getKeyCode())) {
+                    lastDirectionalKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+                }
                 return true;
             }
         }
@@ -467,17 +604,30 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE) {
+        if (keyCode == KeyEvent.KEYCODE_BACK
+                || keyCode == KeyEvent.KEYCODE_ESCAPE
+                || keyCode == KeyEvent.KEYCODE_BUTTON_B) {
             if (event.getRepeatCount() == 0) {
                 handleBackAction();
             }
             return true;
         }
-        if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
-                || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY
-                || keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE) {
+        if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
             if (event.getRepeatCount() == 0) {
                 togglePlayback();
+            }
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY) {
+            if (event.getRepeatCount() == 0) {
+                playMedia();
+            }
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE
+                || keyCode == KeyEvent.KEYCODE_MEDIA_STOP) {
+            if (event.getRepeatCount() == 0) {
+                pauseMedia();
             }
             return true;
         }
@@ -492,19 +642,19 @@ public class MainActivity extends Activity {
             return true;
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-            moveFocus("up");
+            if (shouldDispatchDirection(keyCode, event)) moveFocus("up");
             return true;
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-            moveFocus("down");
+            if (shouldDispatchDirection(keyCode, event)) moveFocus("down");
             return true;
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-            moveFocus("left");
+            if (shouldDispatchDirection(keyCode, event)) moveFocus("left");
             return true;
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-            moveFocus("right");
+            if (shouldDispatchDirection(keyCode, event)) moveFocus("right");
             return true;
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER
@@ -517,7 +667,11 @@ public class MainActivity extends Activity {
             }
             return true;
         }
-        if (keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_INFO) {
+        if (keyCode == KeyEvent.KEYCODE_MENU
+                || keyCode == KeyEvent.KEYCODE_INFO
+                || keyCode == KeyEvent.KEYCODE_GUIDE
+                || keyCode == KeyEvent.KEYCODE_BUTTON_START
+                || keyCode == KeyEvent.KEYCODE_BUTTON_SELECT) {
             if (event.getRepeatCount() == 0) {
                 toggleRemoteHelp();
             }

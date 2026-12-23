@@ -1,6 +1,6 @@
 # Movy for Fire TV
 
-Movy is a remote-first Fire TV and Android TV client for `https://www.movy.sx/`. It turns the website into a ten-foot TV experience with D-pad navigation, visible focus, fullscreen video controls, popup suppression, and a small built-in host blocker.
+Movy is a remote-first Fire TV, Android TV, and Google TV client for `https://www.movy.sx/`. It turns the website into a ten-foot TV experience with D-pad navigation, visible focus, fullscreen video controls, popup suppression, and a small built-in host blocker.
 
 > [!IMPORTANT]
 > This is an independent, unofficial client. It does not host or provide media, and it is not affiliated with Amazon or the operators of `movy.sx`. Only access content you are legally permitted to watch.
@@ -14,7 +14,9 @@ Movy is a remote-first Fire TV and Android TV client for `https://www.movy.sx/`.
 
 Direct APK: `https://github.com/rosethperera/movy-fire-tv/releases/latest/download/MovyFireTV.apk`
 
-The release APK supports Fire OS 5 and newer (`Android 5.1`, API 22+). Updates are installed over the existing app and keep local website preferences.
+The release APK supports Fire OS 5 and newer plus Android TV/Google TV devices on Android 5.1 or newer (`API 22+`). Its layout adapts to 720p, 1080p, and 4K displays with TV-safe screen margins. Updates install over the existing app and keep local website preferences.
+
+Samsung Tizen, LG webOS, Roku, and Apple TV use different app formats and cannot install an Android APK.
 
 ## Remote controls
 
@@ -31,6 +33,7 @@ The release APK supports Fire OS 5 and newer (`Android 5.1`, API 22+). Updates a
 ## Features
 
 - Fire TV and Android TV launcher integration
+- Adaptive 720p, 1080p, and 4K layout with overscan-safe focus scrolling
 - Direction-aware D-pad focus with a high-contrast focus ring
 - Remote-friendly quality and captions controls
 - Fullscreen HTML5 video and media-key support
@@ -39,6 +42,7 @@ The release APK supports Fire OS 5 and newer (`Android 5.1`, API 22+). Updates a
 - HTTPS-only top-level navigation restricted to `movy.sx`
 - Popup blocking, third-party host blocking, and Android Safe Browsing
 - Native loading, offline/error, and retry experience
+- Automatic recovery when a low-memory TV restarts the web renderer
 - No app analytics or custom tracking
 
 ## Build locally
@@ -66,7 +70,7 @@ For a signed production build, set `MOVY_KEYSTORE_FILE`, `MOVY_KEYSTORE_PASSWORD
 
 ## Releases
 
-Pull requests run lint, unit tests, and a debug build. Pushing a tag such as `v1.3.0` creates a signed GitHub Release when the four signing secrets documented above are configured in the repository.
+Pull requests run lint, unit tests, and a debug build. Pushing a tag such as `v1.4.0` creates a signed GitHub Release when the four signing secrets documented above are configured in the repository.
 
 The app is a website client, so changes to the upstream site can affect navigation or playback. Please open an issue with the Fire TV model, Fire OS version, page, and exact remote-control steps needed to reproduce a problem.
 

@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Movy</string>
+    <string name="brand_mark">M</string>
     <string name="loading">Loading Movy…</string>
     <string name="load_error">Movy could not connect. Check your Fire TV network connection, then try again.</string>
+    <string name="renderer_error">Movy recovered from a TV memory problem. Select Try again to continue.</string>
     <string name="retry">Try again</string>
     <string name="blocker_error">The blocker list could not be loaded.</string>
 </resources>

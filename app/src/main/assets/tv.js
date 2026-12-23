@@ -3,20 +3,42 @@
     if (typeof window.__movyTvRefresh === 'function') window.__movyTvRefresh();
     return;
   }
-  window.__movyTvInstalled = '1.3.0';
+  window.__movyTvInstalled = '1.4.0';
 
   const TV_LAYOUT_WIDTH = 1920;
-  const TV_SCALE = 0.5;
-  const BROWSE_ZOOM = 0.82;
   const FOCUS_STORAGE_PREFIX = 'movy-tv-focus:';
-  const selector = [
+  const actionableSelector = [
     'a[href]', 'button', 'input:not([type="hidden"])', 'select', 'textarea',
-    '[role="button"]', '[tabindex]:not([tabindex="-1"])', '[onclick]'
+    'summary', '[role="button"]', '[role="link"]', '[role="menuitem"]',
+    '[role="option"]', '[role="tab"]', '[role="checkbox"]',
+    '[tabindex]:not([tabindex="-1"])', '[onclick]'
   ].join(',');
   let playerControlMode = false;
   let playerSection = 'quality';
 
+  function clamp(value, minimum, maximum) {
+    return Math.max(minimum, Math.min(maximum, value));
+  }
+
+  function tvProfile() {
+    const density = Number(window.devicePixelRatio) || 1;
+    const cssWidth = Number(screen.width) || Number(innerWidth) || 1920;
+    const cssHeight = Number(screen.height) || Number(innerHeight) || 1080;
+    const physicalWidth = cssWidth * density;
+    const physicalHeight = cssHeight * density;
+    const shortSide = Math.min(physicalWidth, physicalHeight);
+    const viewportScale = clamp(physicalWidth / (TV_LAYOUT_WIDTH * 2), 0.34, 1);
+    const browseZoom = shortSide <= 760 ? 0.9 : (shortSide <= 1080 ? 0.84 : 0.82);
+    return {
+      viewportScale,
+      browseZoom,
+      safeX: shortSide <= 760 ? 0.08 : 0.06,
+      safeY: shortSide <= 760 ? 0.14 : 0.12
+    };
+  }
+
   function installViewport() {
+    const profile = tvProfile();
     let viewport = document.querySelector('meta[name="viewport"]');
     if (!viewport) {
       viewport = document.createElement('meta');
@@ -24,10 +46,12 @@
       (document.head || document.documentElement).prepend(viewport);
     }
     viewport.content = 'width=' + TV_LAYOUT_WIDTH
-      + ', initial-scale=' + TV_SCALE
-      + ', minimum-scale=' + TV_SCALE
-      + ', maximum-scale=' + TV_SCALE
+      + ', initial-scale=' + profile.viewportScale
+      + ', minimum-scale=' + profile.viewportScale
+      + ', maximum-scale=' + profile.viewportScale
       + ', user-scalable=no, viewport-fit=cover';
+    document.documentElement.style.setProperty('--movy-tv-browse-zoom', String(profile.browseZoom));
+    document.documentElement.style.setProperty('--movy-tv-browse-width', (100 / profile.browseZoom) + '%');
   }
 
   function installStyles() {
@@ -37,8 +61,8 @@
     style.textContent = `
       html { scroll-behavior: auto !important; }
       html.movy-tv-browse-mode {
-        zoom: ${BROWSE_ZOOM} !important;
-        width: ${100 / BROWSE_ZOOM}% !important;
+        zoom: var(--movy-tv-browse-zoom, 0.84) !important;
+        width: var(--movy-tv-browse-width, 119.05%) !important;
       }
       html.movy-tv-player-mode {
         zoom: 1 !important;
@@ -47,20 +71,23 @@
       body { overflow-x: hidden !important; }
       ::-webkit-scrollbar { width: 0 !important; height: 0 !important; }
       .movy-tv-focused {
-        outline: 3px solid #ffffff !important;
-        outline-offset: 3px !important;
-        box-shadow: 0 0 0 7px rgba(229, 9, 20, 0.92), 0 12px 32px rgba(0, 0, 0, 0.9) !important;
+        outline: clamp(3px, 0.2vw, 5px) solid #ffffff !important;
+        outline-offset: clamp(3px, 0.2vw, 5px) !important;
+        box-shadow: 0 0 0 clamp(7px, 0.45vw, 11px) rgba(229, 9, 20, 0.92), 0 12px 32px rgba(0, 0, 0, 0.9) !important;
         border-radius: 8px !important;
         position: relative !important;
         z-index: 2147483000 !important;
         filter: brightness(1.08) !important;
         scroll-margin: 12vh 8vw !important;
+        transition: box-shadow 120ms ease, filter 120ms ease !important;
       }
       a:focus, button:focus, input:focus, select:focus, textarea:focus,
-      [role="button"]:focus, [tabindex]:focus {
-        outline: 3px solid #ffffff !important;
-        outline-offset: 3px !important;
-        box-shadow: 0 0 0 7px rgba(229, 9, 20, 0.92), 0 12px 32px rgba(0, 0, 0, 0.9) !important;
+      summary:focus, [role="button"]:focus, [role="link"]:focus,
+      [role="menuitem"]:focus, [role="option"]:focus, [role="tab"]:focus,
+      [role="checkbox"]:focus, [tabindex]:focus {
+        outline: clamp(3px, 0.2vw, 5px) solid #ffffff !important;
+        outline-offset: clamp(3px, 0.2vw, 5px) !important;
+        box-shadow: 0 0 0 clamp(7px, 0.45vw, 11px) rgba(229, 9, 20, 0.92), 0 12px 32px rgba(0, 0, 0, 0.9) !important;
         border-radius: 8px !important;
         position: relative !important;
         z-index: 2147483000 !important;
@@ -68,16 +95,16 @@
       #movy-tv-remote-help {
         position: fixed !important;
         left: 50% !important;
-        bottom: 7vh !important;
+        bottom: max(7vh, env(safe-area-inset-bottom, 0px)) !important;
         transform: translateX(-50%) !important;
         z-index: 2147483647 !important;
         max-width: 82vw !important;
-        padding: 18px 28px !important;
+        padding: clamp(16px, 1.2vw, 24px) clamp(24px, 2vw, 38px) !important;
         border: 1px solid rgba(255, 255, 255, 0.28) !important;
         border-radius: 12px !important;
         background: rgba(8, 8, 8, 0.94) !important;
         color: #ffffff !important;
-        font: 600 22px/1.35 sans-serif !important;
+        font: 600 clamp(20px, 1.35vw, 28px)/1.35 sans-serif !important;
         letter-spacing: 0.01em !important;
         text-align: center !important;
         box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65) !important;
@@ -92,11 +119,11 @@
         top: 50% !important;
         transform: translate(-50%, -50%) !important;
         z-index: 2147483647 !important;
-        padding: 16px 24px !important;
+        padding: clamp(14px, 1vw, 22px) clamp(22px, 1.8vw, 34px) !important;
         border-radius: 10px !important;
         background: rgba(0, 0, 0, 0.82) !important;
         color: #ffffff !important;
-        font: 600 22px/1.3 sans-serif !important;
+        font: 600 clamp(20px, 1.35vw, 28px)/1.3 sans-serif !important;
         pointer-events: none !important;
         opacity: 0 !important;
         transition: opacity 140ms ease !important;
@@ -210,6 +237,7 @@
     if (element === document.body || element === document.documentElement
         || element.id === '__next'
         || element.closest('[aria-hidden="true"], [inert]')
+        || element.getAttribute('aria-disabled') === 'true'
         || rect.height > innerHeight * 1.5 || rect.width > innerWidth * 1.5) {
       return false;
     }
@@ -220,18 +248,19 @@
 
   function directlyActionable(element) {
     const tag = element.tagName;
+    const role = element.getAttribute('role');
     return tag === 'A' || tag === 'BUTTON' || tag === 'INPUT'
-      || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'VIDEO'
-      || element.getAttribute('role') === 'button'
+      || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'VIDEO' || tag === 'SUMMARY'
+      || ['button', 'link', 'menuitem', 'option', 'tab', 'checkbox'].includes(role)
       || element.hasAttribute('onclick');
   }
 
   function focusables() {
     const result = [];
-    for (const element of document.querySelectorAll(selector)) {
+    for (const element of document.querySelectorAll(actionableSelector)) {
       if (!visible(element)) continue;
       if (!directlyActionable(element)
-          && element.querySelector('a[href], button, input, select, textarea, [role="button"], [onclick]')) {
+          && element.querySelector(actionableSelector)) {
         continue;
       }
       const rect = element.getBoundingClientRect();
@@ -310,10 +339,11 @@
     element.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
     requestAnimationFrame(() => {
       const rect = element.getBoundingClientRect();
-      const safeTop = innerHeight * 0.12;
-      const safeBottom = innerHeight * 0.88;
-      const safeLeft = innerWidth * 0.06;
-      const safeRight = innerWidth * 0.94;
+      const profile = tvProfile();
+      const safeTop = innerHeight * profile.safeY;
+      const safeBottom = innerHeight * (1 - profile.safeY);
+      const safeLeft = innerWidth * profile.safeX;
+      const safeRight = innerWidth * (1 - profile.safeX);
       let top = 0;
       let left = 0;
       if (rect.top < safeTop) top = rect.top - safeTop;
@@ -328,6 +358,7 @@
     document.querySelectorAll('.movy-tv-focused').forEach((old) => {
       if (old !== element) old.classList.remove('movy-tv-focused');
     });
+    if (element.tabIndex < 0 && directlyActionable(element)) element.tabIndex = -1;
     element.classList.add('movy-tv-focused');
     element.focus({ preventScroll: true });
     dispatchHover(element);
@@ -348,9 +379,11 @@
       });
       const choices = onScreen.length ? onScreen : items;
       let first = rememberedItem(items);
-      if (!first && /^\/(movie|tv)\//.test(location.pathname)) {
-        first = choices.find((item) => item.tagName === 'BUTTON'
-          && /^play$/i.test((item.innerText || item.getAttribute('aria-label') || '').trim()));
+      if (!first) {
+        first = choices.find((item) => directlyActionable(item)
+          && /^(play|resume|continue watching)$/i.test(
+            (item.innerText || item.getAttribute('aria-label') || '').trim()
+          ));
       }
       first = first || choices.slice().sort((a, b) => {
         const ar = a.getBoundingClientRect();
@@ -652,12 +685,25 @@
     const media = video();
     if (!media) return false;
     bindPlaybackStatus();
-    if (media.paused) {
-      media.play().catch(function () {
-        showPlaybackStatus('Could not start playback — choose another source', 0);
-      });
-    }
-    else media.pause();
+    if (media.paused) return window.__movyTvPlay();
+    return window.__movyTvPause();
+  };
+
+  window.__movyTvPlay = function () {
+    const media = video();
+    if (!media) return false;
+    bindPlaybackStatus();
+    media.play().catch(function () {
+      showPlaybackStatus('Could not start playback — choose another source', 0);
+    });
+    window.__movyTvShowPlayerControls();
+    return true;
+  };
+
+  window.__movyTvPause = function () {
+    const media = video();
+    if (!media) return false;
+    media.pause();
     window.__movyTvShowPlayerControls();
     return true;
   };
@@ -716,6 +762,10 @@
     maintenanceTimer = setTimeout(window.__movyTvRefresh, 80);
   });
   observer.observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener('resize', function () {
+    clearTimeout(maintenanceTimer);
+    maintenanceTimer = setTimeout(window.__movyTvRefresh, 120);
+  }, { passive: true });
 
   window.__movyTvRefresh();
   maybeShowRemoteHelp();
