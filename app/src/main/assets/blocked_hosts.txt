@@ -1,0 +1,23 @@
+# Built-in ad and tracker host list. Add one domain per line.
+2mdn.net
+adservice.google.com
+amazon-adsystem.com
+app-measurement.com
+ads-twitter.com
+advertising.com
+criteo.com
+criteo.net
+doubleclick.net
+facebook.net
+google-analytics.com
+googleadservices.com
+googlesyndication.com
+googletagmanager.com
+hotjar.com
+moatads.com
+outbrain.com
+scorecardresearch.com
+segment.io
+taboola.com
+zedo.com
+auri-velle.com

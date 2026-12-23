@@ -1,0 +1,31 @@
+# Android and Gradle
+.gradle/
+.tooling/
+**/build/
+local.properties
+*.iml
+.idea/
+.cxx/
+
+# Signing material
+*.jks
+*.keystore
+*.p12
+.keys/
+
+# Generated outputs and local diagnostics
+*.apk
+*.aab
+*.apks
+*.log
+*.out
+*.err
+*.hprof
+
+# Local visual test captures
+/*.png
+
+# Operating systems and editors
+.DS_Store
+Thumbs.db
+.vscode/
