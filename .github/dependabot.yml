@@ -9,7 +9,9 @@ updates:
         patterns: ['*']
     ignore:
       - dependency-name: com.android.application
-        update-types: ['version-update:semver-major']
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-major
   - package-ecosystem: github-actions
     directory: /
     schedule:
