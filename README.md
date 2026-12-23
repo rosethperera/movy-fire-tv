@@ -9,11 +9,10 @@ Movy is a remote-first Fire TV and Android TV client for `https://www.movy.sx/`.
 
 1. Install **Downloader** from the Amazon Appstore.
 2. In Fire TV settings, allow Downloader to install unknown apps.
-3. In Downloader, enter:
+3. In Downloader, enter `rosethperera.github.io/movy-fire-tv`.
+4. Choose **Download Movy for Fire TV**, then choose **Install**.
 
-   `https://github.com/rosethperera/movy-fire-tv/releases/latest/download/MovyFireTV.apk`
-
-4. Download, choose **Install**, then open **Movy** from Your Apps & Channels.
+Direct APK: `https://github.com/rosethperera/movy-fire-tv/releases/latest/download/MovyFireTV.apk`
 
 The release APK supports Fire OS 5 and newer (`Android 5.1`, API 22+). Updates are installed over the existing app and keep local website preferences.
 
