@@ -4,7 +4,16 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    groups:
+      gradle-dependencies:
+        patterns: ['*']
+    ignore:
+      - dependency-name: com.android.application
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    groups:
+      github-actions:
+        patterns: ['*']
